@@ -1,0 +1,806 @@
+﻿<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI는 왜 내 말을 못 알아먹을까? — 딸깍 vs 떠먹여 주기 A/B 테스트</title>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.2/anime.min.js"></script>
+  <style>
+    :root {
+      --ink: #3B2D38;
+      --ink-soft: #5E4A59;
+      --pink: #FFD1E6;
+      --pink-deep: #FF8DB8;
+      --mint: #CCF5E8;
+      --mint-deep: #4EC4A1;
+      --yellow: #FFF2B8;
+      --yellow-deep: #FFC857;
+      --lavender: #E3D5FF;
+      --lavender-deep: #A985FF;
+      --sky: #D4ECFF;
+      --shadow: 5px 5px 0px rgba(59, 45, 56, 0.14);
+      --radius: 26px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(rgba(59, 45, 56, 0.06) 1.5px, transparent 1.5px),
+        linear-gradient(125deg, #FFE4F0 0%, #FFF4C8 30%, #E6DBFF 65%, #D3F6EB 100%);
+      background-size: 18px 18px, 100% 100%;
+    }
+
+    .deck {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 28px 68px;
+    }
+
+    .slide {
+      position: relative;
+      width: min(1320px, 100%);
+      height: 100%;
+      max-height: 760px;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 2.5px solid var(--ink);
+      border-radius: 30px;
+      box-shadow: 0 14px 36px rgba(59, 45, 56, 0.08), var(--shadow);
+      padding: 26px 40px 30px;
+      overflow: hidden;
+      background:
+        radial-gradient(rgba(169, 133, 255, 0.12) 1.4px, transparent 1.4px),
+        linear-gradient(rgba(59, 45, 56, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(59, 45, 56, 0.03) 1px, transparent 1px),
+        linear-gradient(128deg, #FFF0F7 0%, #FFF7D6 34%, #EDE4FF 68%, #DCF8EF 100%);
+      background-size: 16px 16px, 34px 34px, 34px 34px, 100% 100%;
+    }
+
+    .slide.active {
+      display: flex;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 3;
+      flex-shrink: 0;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 2.5px solid var(--ink);
+      box-shadow: 3px 3px 0px rgba(59, 45, 56, 0.12);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      background: linear-gradient(135deg, #FFFDF9, var(--yellow));
+    }
+
+    .badge.pink { background: linear-gradient(135deg, #FFEBF4, var(--pink)); }
+    .badge.mint { background: linear-gradient(135deg, #E8FCF5, var(--mint)); }
+    .badge.yellow { background: linear-gradient(135deg, #FFF9DD, var(--yellow)); }
+    .badge.lavender { background: linear-gradient(135deg, #F1EAFF, var(--lavender)); }
+
+    .body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      position: relative;
+      z-index: 2;
+      gap: 16px;
+    }
+
+    .center-layout {
+      align-items: center;
+      text-align: center;
+    }
+
+    .split-layout {
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 20px;
+      align-items: center;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      flex: 1;
+      min-height: 0;
+      align-items: stretch;
+    }
+
+    h1 {
+      font-size: clamp(42px, 5vw, 68px);
+      font-weight: 900;
+      line-height: 1.14;
+      letter-spacing: -0.03em;
+    }
+
+    h2 {
+      font-size: clamp(30px, 3.2vw, 46px);
+      font-weight: 900;
+      line-height: 1.2;
+      letter-spacing: -0.025em;
+    }
+
+    .subtitle {
+      font-size: clamp(16px, 1.4vw, 21px);
+      color: var(--ink-soft);
+      font-weight: 600;
+      line-height: 1.5;
+    }
+
+    .card {
+      border: 2.5px solid var(--ink);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 26px 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 12px;
+      background:
+        radial-gradient(rgba(59, 45, 56, 0.04) 1px, transparent 1px),
+        linear-gradient(135deg, rgba(255, 245, 250, 0.94), rgba(255, 246, 204, 0.9));
+      background-size: 14px 14px, 100% 100%;
+    }
+
+    .card.mint {
+      background:
+        radial-gradient(rgba(78, 196, 161, 0.14) 1.4px, transparent 1.4px),
+        linear-gradient(135deg, rgba(230, 252, 245, 0.95), rgba(212, 236, 255, 0.92));
+      background-size: 15px 15px, 100% 100%;
+    }
+
+    .card.lavender {
+      background:
+        radial-gradient(rgba(169, 133, 255, 0.14) 1.4px, transparent 1.4px),
+        linear-gradient(135deg, rgba(243, 237, 255, 0.95), rgba(255, 228, 240, 0.9));
+      background-size: 15px 15px, 100% 100%;
+    }
+
+    .card.yellow {
+      background:
+        radial-gradient(rgba(255, 200, 87, 0.16) 1.4px, transparent 1.4px),
+        linear-gradient(135deg, rgba(255, 251, 226, 0.96), rgba(255, 225, 238, 0.92));
+      background-size: 15px 15px, 100% 100%;
+    }
+
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      width: 100%;
+      max-width: 780px;
+    }
+
+    .stat-row.narrow {
+      grid-template-columns: repeat(2, 1fr);
+      max-width: 560px;
+    }
+
+    .stat-box {
+      border: 2.5px solid var(--ink);
+      border-radius: 20px;
+      padding: 16px 14px;
+      text-align: center;
+      box-shadow: 4px 4px 0px rgba(59, 45, 56, 0.12);
+    }
+
+    .stat-box.pink { background: linear-gradient(135deg, #FFF0F7, var(--pink)); }
+    .stat-box.mint { background: linear-gradient(135deg, #EAFFF8, var(--mint)); }
+    .stat-box.yellow { background: linear-gradient(135deg, #FFFBE0, var(--yellow)); }
+    .stat-box.lavender { background: linear-gradient(135deg, #F5EFFF, var(--lavender)); }
+
+    .stat-num {
+      font-size: clamp(28px, 3vw, 44px);
+      font-weight: 900;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink-soft);
+      margin-top: 6px;
+    }
+
+    .bar-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-top: 4px;
+      width: 100%;
+    }
+
+    .bar-item-head {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 800;
+      font-size: 16px;
+      margin-bottom: 6px;
+    }
+
+    .bar-track {
+      height: 24px;
+      border-radius: 999px;
+      background: rgba(255, 253, 249, 0.8);
+      border: 2.5px solid var(--ink);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--pink-deep), #FFB8D4);
+    }
+
+    .bar-fill.mint { background: linear-gradient(90deg, var(--mint-deep), #92EAD0); }
+    .bar-fill.lavender { background: linear-gradient(90deg, var(--lavender-deep), #D7C4FF); }
+
+    .chat-bubble {
+      border: 2px solid var(--ink);
+      border-radius: 18px;
+      padding: 16px 18px;
+      font-size: 17px;
+      line-height: 1.5;
+      font-weight: 700;
+    }
+
+    .chat-bubble.user { background: linear-gradient(135deg, #FFFBE2, var(--yellow)); }
+    .chat-bubble.ai { background: linear-gradient(135deg, #FFF0F7, var(--pink)); }
+    .chat-bubble.ai-mint { background: linear-gradient(135deg, #EAFFF8, var(--mint)); }
+
+    .template-box {
+      background: rgba(255, 253, 249, 0.84);
+      border: 2.5px dashed var(--ink);
+      border-radius: 20px;
+      padding: 20px 24px;
+      font-size: clamp(16px, 1.4vw, 20px);
+      line-height: 1.8;
+      font-weight: 600;
+    }
+
+    /* 테두리 없이 배경에 자연스럽게 녹아드는 캐릭터 이미지 */
+    .char-open {
+      width: 100%;
+      height: 100%;
+      max-height: 510px;
+      object-fit: contain;
+      filter: drop-shadow(0 10px 18px rgba(59, 45, 56, 0.14));
+      pointer-events: none;
+      user-select: none;
+    }
+
+    /* 9번 슬라이드 우측 하단 작은 캐릭터 */
+    .char-corner {
+      position: absolute;
+      right: 14px;
+      bottom: -10px;
+      width: clamp(150px, 15vw, 210px);
+      height: auto;
+      object-fit: contain;
+      filter: drop-shadow(0 8px 16px rgba(59, 45, 56, 0.14));
+      pointer-events: none;
+      user-select: none;
+      z-index: 3;
+    }
+
+    .deco {
+      position: absolute;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.9;
+    }
+
+    .nav-bar {
+      position: fixed;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(90deg, #FFF5FA, #FFFBE2, #E8FCF5);
+      border: 2.5px solid var(--ink);
+      border-radius: 999px;
+      padding: 6px 12px;
+      box-shadow: 4px 4px 0px rgba(59, 45, 56, 0.16);
+      z-index: 20;
+    }
+
+    .nav-btn {
+      border: 2px solid var(--ink);
+      background: rgba(255, 253, 249, 0.92);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .nav-btn:hover { background: var(--yellow); }
+
+    .page-indicator {
+      font-size: 13px;
+      font-weight: 900;
+      padding: 0 8px;
+    }
+
+    .overview {
+      position: fixed;
+      inset: 0;
+      background: rgba(59, 45, 56, 0.45);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 40;
+    }
+
+    .overview.open { display: flex; }
+
+    .overview-panel {
+      width: min(920px, 100%);
+      background: linear-gradient(135deg, #FFF5FA, #FFFBE2, #E6FCF5);
+      border: 3px solid var(--ink);
+      border-radius: 28px;
+      padding: 24px;
+      box-shadow: 8px 8px 0px rgba(59, 45, 56, 0.25);
+    }
+
+    .overview-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .overview-item {
+      border: 2px solid var(--ink);
+      border-radius: 16px;
+      padding: 14px;
+      background: linear-gradient(135deg, #FFFDF9, var(--pink));
+      cursor: pointer;
+      font-weight: 800;
+      font-size: 14px;
+      text-align: left;
+    }
+
+    .overview-item:hover { background: var(--mint); }
+  </style>
+</head>
+<body>
+  <div class="deck">
+    <!-- Slide 1: 표지 (캐릭터 없음) -->
+    <section class="slide active" data-title="표지">
+      <div class="topbar">
+        <span class="badge yellow">★ PROMPT ENGINEERING FIELD REPORT · 90개 응답 실증 분석</span>
+        <span class="badge pink">01 / 09</span>
+      </div>
+      <div class="body center-layout">
+        <span class="badge mint anim-item" style="font-size:15px;">딸깍 vs 떠먹여 주기 A/B 테스트</span>
+        <h1 class="anim-item">AI는 왜 내 말을<br />못 알아먹을까?</h1>
+        <p class="subtitle anim-item">딸깍 한 번이면 알아서 다 해줄 줄 알았던 내 환상과,<br />눈치 0점 AI를 체크리스트로 길들인 실전 기록</p>
+        <div class="stat-row anim-item" style="margin-top:12px;">
+          <div class="stat-box pink">
+            <div class="stat-num" style="color:#C93B72;">63.3%</div>
+            <div class="stat-label">초기 형식 오류율</div>
+          </div>
+          <div class="stat-box mint">
+            <div class="stat-num" style="color:#238065;">30쌍</div>
+            <div class="stat-label">A/B 통제 실험</div>
+          </div>
+          <div class="stat-box yellow">
+            <div class="stat-num" style="color:#B07800;">7.70점</div>
+            <div class="stat-label">최종 종합 평균</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 2: 공감 오프닝 -->
+    <section class="slide" data-title="공감 오프닝">
+      <div class="topbar">
+        <span class="badge pink">★ 01 · EMPATHY OPENING</span>
+        <span class="badge yellow">02 / 09</span>
+      </div>
+      <div class="body">
+        <h2 class="anim-item" style="text-align:center;">“여러분도 AI한테 답답했던 적 있죠?”</h2>
+        <div class="grid-2">
+          <div class="card yellow anim-item">
+            <span class="badge pink" style="width:fit-content;">CASE 01 · 형식 완전 무시</span>
+            <h2 style="font-size:28px;">표로 달라는데 줄글 발사</h2>
+            <div class="chat-bubble user">“비교 내용 깔끔하게 표(Table)로 정리해 줘.”</div>
+            <div class="chat-bubble ai">AI: “물론이죠! 첫 번째로 말씀드리자면…”<br />(줄글 4문단 발사)</div>
+          </div>
+          <div class="card lavender anim-item">
+            <span class="badge mint" style="width:fit-content;">CASE 02 · 항목 수 폭주</span>
+            <h2 style="font-size:28px;">3줄 요약이 10줄 되는 마법</h2>
+            <div class="chat-bubble user">“핵심만 딱 3줄로 요약해 줘. 진짜 3줄만!”</div>
+            <div class="chat-bubble ai-mint">AI: “1) 배경… 2) 과정… … 9) 의의… 10) 결론적으로…”</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 3: 초기 30개 진단 (b08a9d11.png 테두리 없이 배치) -->
+    <section class="slide" data-title="초기 30개 진단">
+      <div class="topbar">
+        <span class="badge lavender">★ 02 · BASELINE DIAGNOSIS (N = 30)</span>
+        <span class="badge mint">03 / 09</span>
+      </div>
+      <div class="body">
+        <div class="split-layout">
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            <div class="anim-item">
+              <h2>지능은 만점, 눈치는 0점</h2>
+              <p class="subtitle" style="margin-top:6px;">정확성·완성도는 95% 최상위권인데, 지시 이행·형식 준수에서 점수를 다 까먹었습니다.</p>
+            </div>
+            <div class="bar-list anim-item">
+              <div>
+                <div class="bar-item-head"><span>정확성 1.90 / 2.00</span><span>95%</span></div>
+                <div class="bar-track"><div class="bar-fill mint" data-width="95%"></div></div>
+              </div>
+              <div>
+                <div class="bar-item-head"><span>완성도 1.90 / 2.00</span><span>95%</span></div>
+                <div class="bar-track"><div class="bar-fill mint" data-width="95%"></div></div>
+              </div>
+              <div>
+                <div class="bar-item-head"><span>지시 이행 0.87 / 2.00</span><span>43.5%</span></div>
+                <div class="bar-track"><div class="bar-fill" data-width="43.5%"></div></div>
+              </div>
+              <div>
+                <div class="bar-item-head"><span>형식 준수 0.87 / 2.00</span><span>43.5%</span></div>
+                <div class="bar-track"><div class="bar-fill" data-width="43.5%"></div></div>
+              </div>
+            </div>
+            <div class="stat-row narrow anim-item">
+              <div class="stat-box yellow">
+                <div class="stat-num count-up" data-target="5.53" data-decimals="2">0.00</div>
+                <div class="stat-label">초기 종합 평균 (/8점)</div>
+              </div>
+              <div class="stat-box pink">
+                <div class="stat-num count-up" data-target="63.3" data-decimals="1" data-suffix="%">0.0%</div>
+                <div class="stat-label">형식 위반 오류율 (19/30건)</div>
+              </div>
+            </div>
+          </div>
+          <img src="./b08a9d11.png" alt="체크리스트 든 대학생과 헷갈려하는 로봇" class="char-open anim-char" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 4: A/B 테스트 설계 -->
+    <section class="slide" data-title="A/B 테스트 설계">
+      <div class="topbar">
+        <span class="badge mint">★ 03 · EXPERIMENT DESIGN (30 PAIRS · 60 ANSWERS)</span>
+        <span class="badge lavender">04 / 09</span>
+      </div>
+      <div class="body">
+        <h2 class="anim-item">공정하게 붙여보자: 딸깍 vs 떠먹여 주기</h2>
+        <div class="grid-2">
+          <div class="card yellow anim-item">
+            <span class="badge pink" style="width:fit-content;">GROUP A · CONTROL</span>
+            <h2 style="font-size:32px;">딸깍 프롬프트</h2>
+            <p class="subtitle">질문 원문만 툭 던지고 “알아서 잘 하겠지” 기대하는 방식</p>
+            <div class="template-box">“A와 B의 장단점을 3가지 항목 표로 비교해 줘.”</div>
+            <p style="font-weight:700; font-size:16px;">가정: “표로 달라 했으니 당연히 표로 주겠지?”<br />→ 별도 점검 단계 없이 바로 출력</p>
+          </div>
+          <div class="card mint anim-item">
+            <span class="badge lavender" style="width:fit-content;">GROUP B · TREATMENT</span>
+            <h2 style="font-size:32px;">떠먹여 주기 프롬프트</h2>
+            <p class="subtitle">답변 직전 3중 자기검증 체크리스트를 강제로 부여하는 방식</p>
+            <div class="template-box">
+              <strong>답하기 전에 아래 3가지를 먼저 확인해:</strong><br />
+              ☑ ① 요청한 <strong>표(Table) 구조</strong>가 맞는지<br />
+              ☑ ② 지정된 <strong>항목 수(개수)</strong>가 정확한지<br />
+              ☑ ③ 군더더기 없는 <strong>단일 응답 형식</strong>인지
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 5: A/B 테스트 결과 (af27ff1e.png 테두리 없이 배치) -->
+    <section class="slide" data-title="A/B 테스트 결과">
+      <div class="topbar">
+        <span class="badge yellow">★ 04 · A/B TEST RESULTS</span>
+        <span class="badge pink">05 / 09</span>
+      </div>
+      <div class="body">
+        <div class="split-layout">
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            <div class="anim-item">
+              <h2>인간 승리! 압도적 차이</h2>
+              <p class="subtitle" style="margin-top:6px;">모델은 바꾸지 않았는데 체크리스트 하나로 점수가 수직 상승했습니다.</p>
+            </div>
+            <div class="stat-row anim-item">
+              <div class="stat-box pink">
+                <div class="stat-num count-up" data-target="5.40" data-decimals="2">0.00</div>
+                <div class="stat-label">A군 딸깍 (/8)</div>
+              </div>
+              <div class="stat-box mint">
+                <div class="stat-num count-up" data-target="7.70" data-decimals="2">0.00</div>
+                <div class="stat-label">B군 떠먹여 주기 (/8)</div>
+              </div>
+              <div class="stat-box yellow">
+                <div class="stat-num" style="color:#238065;">+2.30</div>
+                <div class="stat-label">종합 점수 상승</div>
+              </div>
+            </div>
+            <div class="bar-list anim-item">
+              <div>
+                <div class="bar-item-head"><span>지시 이행 · A군 → B군</span><span style="color:#238065;">0.80 → 1.92 (+1.12)</span></div>
+                <div class="bar-track"><div class="bar-fill mint" data-width="96%"></div></div>
+              </div>
+              <div>
+                <div class="bar-item-head"><span>형식 준수 · A군 → B군</span><span style="color:#238065;">0.80 → 1.92 (+1.12)</span></div>
+                <div class="bar-track"><div class="bar-fill mint" data-width="96%"></div></div>
+              </div>
+              <div>
+                <div class="bar-item-head"><span>정확성/완성도 · A군 → B군</span><span>1.90 → 1.93 (거의 동일)</span></div>
+                <div class="bar-track"><div class="bar-fill lavender" data-width="96.5%"></div></div>
+              </div>
+            </div>
+          </div>
+          <img src="./af27ff1e.png" alt="환호하는 대학생과 별 눈 로봇" class="char-open anim-char" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 6: 오류율 및 통계 -->
+    <section class="slide" data-title="오류율 및 통계">
+      <div class="topbar">
+        <span class="badge pink">★ 05 · ERROR PLUNGE &amp; SIGNIFICANCE</span>
+        <span class="badge lavender">06 / 09</span>
+      </div>
+      <div class="body">
+        <div class="anim-item">
+          <h2>형식 오류율 63.3% → 6.7% 떡락!</h2>
+          <p class="subtitle" style="margin-top:6px;">30번 중 19번 틀리던 것이 단 2번으로 약 1/10 수준까지 급감했습니다.</p>
+        </div>
+        <div class="bar-list anim-item" style="margin:10px 0;">
+          <div>
+            <div class="bar-item-head"><span>A군 (딸깍) 형식 오류율</span><span>63.3% (19/30건)</span></div>
+            <div class="bar-track" style="height:30px;"><div class="bar-fill" data-width="63.3%"></div></div>
+          </div>
+          <div>
+            <div class="bar-item-head"><span>B군 (떠먹여 주기) 형식 오류율</span><span style="color:#238065;">6.7% (2/30건) · -56.6%p</span></div>
+            <div class="bar-track" style="height:30px;"><div class="bar-fill mint" data-width="6.7%"></div></div>
+          </div>
+        </div>
+        <div class="stat-row anim-item" style="max-width:100%;">
+          <div class="stat-box mint">
+            <div class="stat-num">21개</div>
+            <div class="stat-label">개선 (70%)</div>
+          </div>
+          <div class="stat-box yellow">
+            <div class="stat-num">8개 / 1개</div>
+            <div class="stat-label">동일 / 하락</div>
+          </div>
+          <div class="stat-box lavender">
+            <div class="stat-num">p &lt; .001</div>
+            <div class="stat-label">통계적 유의성 입증</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 7: 표준 복붙 체크리스트 -->
+    <section class="slide" data-title="복붙 체크리스트">
+      <div class="topbar">
+        <span class="badge yellow">★ 06 · ACTION PLAN</span>
+        <span class="badge mint">07 / 09</span>
+      </div>
+      <div class="body center-layout">
+        <div class="card yellow anim-item" style="width:min(960px, 100%); padding:34px 42px; text-align:left;">
+          <span class="badge pink" style="width:fit-content; margin:0 auto;">STANDARD TEMPLATE</span>
+          <h2 style="text-align:center;">내 과제·실무 표준 복붙 체크리스트</h2>
+          <p class="subtitle" style="text-align:center;">복사+붙여넣기 2초 투자로 재질문 시간과 오류율 56.6%p를 동시에 줄입니다.</p>
+          <div class="template-box" style="margin-top:8px;">
+            [여기에 원래 요청 내용 작성]<br /><br />
+            ※ 답변 출력 전 아래 체크리스트를 반드시 자가 점검하세요:<br />
+            ① 요청한 <strong>표/리스트 구조</strong>를 정확히 지켰는가?<br />
+            ② 지정된 <strong>항목 수·분량 제한</strong>을 초과하지 않았는가?<br />
+            ③ 서론/결론 군더더기 없이 <strong>단일 응답</strong>으로만 답했는가?
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 8: 핵심 인사이트 -->
+    <section class="slide" data-title="핵심 인사이트">
+      <div class="topbar">
+        <span class="badge mint">★ 07 · CORE INSIGHT</span>
+        <span class="badge pink">08 / 09</span>
+      </div>
+      <div class="body center-layout">
+        <span class="badge yellow anim-item">발표의 진짜 메시지</span>
+        <h1 class="anim-item" style="font-size:clamp(38px, 4.6vw, 62px);">결국 AI의 지능 = 사용자의 지능입니다</h1>
+        <p class="subtitle anim-item" style="max-width:780px;">
+          똑같은 AI를 써도 A군은 5.40점, B군은 7.70점을 기록했습니다.<br />
+          내가 AI의 한계와 작동 방식을 이해하고 설계할수록 AI도 그만큼 높은 결과를 돌려줍니다.
+        </p>
+        <div class="stat-row narrow anim-item" style="margin-top:10px; max-width:680px;">
+          <div class="stat-box pink">
+            <div class="stat-num" style="color:#C93B72;">5.40점</div>
+            <div class="stat-label">그냥 시킨 사용자 (A군)</div>
+          </div>
+          <div class="stat-box mint">
+            <div class="stat-num" style="color:#238065;">7.70점</div>
+            <div class="stat-label">설계한 사용자 (B군)</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 9: 마무리 및 Q&A (af27ff1e.png 우측 하단에 작게 배치) -->
+    <section class="slide" data-title="마무리 및 Q&amp;A">
+      <div class="topbar">
+        <span class="badge lavender">★ 08 · CLOSING &amp; Q&amp;A</span>
+        <span class="badge pink">09 / 09</span>
+      </div>
+      <div class="body center-layout">
+        <span class="badge mint anim-item">ONE-LINE TAKEAWAY</span>
+        <h1 class="anim-item" style="font-size:clamp(34px, 4.2vw, 56px);">“도구를 탓하기 전에,<br />내 프롬프트와 AI 공부부터 시작하자.”</h1>
+        <div class="stat-row anim-item" style="margin-top:10px;">
+          <div class="stat-box yellow"><div class="stat-num">5.40→7.70</div><div class="stat-label">종합 점수 (+2.30)</div></div>
+          <div class="stat-box mint"><div class="stat-num">63.3→6.7%</div><div class="stat-label">형식 오류 (-56.6%p)</div></div>
+          <div class="stat-box lavender"><div class="stat-num">p &lt; .001</div><div class="stat-label">통계 검증 완료</div></div>
+        </div>
+        <p class="subtitle anim-item" style="color:var(--ink); font-weight:800; margin-top:8px;">경청해 주셔서 감사합니다! 질문 편하게 주세요.</p>
+      </div>
+      <img src="./af27ff1e.png" alt="마무리 인사하는 대학생과 로봇" class="char-corner anim-char" />
+    </section>
+  </div>
+
+  <div class="nav-bar">
+    <button class="nav-btn" onclick="prevSlide()">◀ 이전</button>
+    <span class="page-indicator" id="indicator">1 / 9</span>
+    <button class="nav-btn" onclick="nextSlide()">다음 ▶</button>
+    <button class="nav-btn" onclick="runAnimations()">↻ 모션</button>
+    <button class="nav-btn" onclick="toggleOverview()">⊞ 목차</button>
+    <button class="nav-btn" onclick="toggleFullscreen()">⛶ 전체</button>
+  </div>
+
+  <div class="overview" id="overview" onclick="if(event.target===this) toggleOverview()">
+    <div class="overview-panel">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h2>전체 슬라이드 목차 (9장)</h2>
+        <button class="nav-btn" onclick="toggleOverview()">✕ 닫기</button>
+      </div>
+      <div class="overview-grid" id="overviewGrid"></div>
+    </div>
+  </div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const indicator = document.getElementById('indicator');
+    const overview = document.getElementById('overview');
+    const overviewGrid = document.getElementById('overviewGrid');
+    let current = 0;
+
+    slides.forEach((s, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'overview-item';
+      btn.textContent = `${String(i + 1).padStart(2, '0')} · ${s.dataset.title}`;
+      btn.onclick = () => { goToSlide(i); toggleOverview(); };
+      overviewGrid.appendChild(btn);
+    });
+
+    function runAnimations() {
+      const slide = slides[current];
+      const items = slide.querySelectorAll('.anim-item');
+      const chars = slide.querySelectorAll('.anim-char');
+      const bars = slide.querySelectorAll('.bar-fill');
+
+      anime.remove([items, chars, bars]);
+
+      anime({
+        targets: items,
+        translateY: [24, 0],
+        opacity: [0, 1],
+        duration: 550,
+        delay: anime.stagger(75),
+        easing: 'easeOutCubic'
+      });
+
+      if (chars.length) {
+        anime({
+          targets: chars,
+          translateY: [28, 0],
+          scale: [0.92, 1],
+          opacity: [0, 1],
+          duration: 680,
+          delay: 160,
+          easing: 'easeOutBack'
+        });
+      }
+
+      bars.forEach(el => {
+        el.style.width = '0%';
+        anime({
+          targets: el,
+          width: el.dataset.width,
+          duration: 850,
+          delay: 220,
+          easing: 'easeOutQuart'
+        });
+      });
+
+      slide.querySelectorAll('.count-up').forEach(el => {
+        const target = parseFloat(el.dataset.target);
+        const decimals = parseInt(el.dataset.decimals || '0', 10);
+        const suffix = el.dataset.suffix || '';
+        const obj = { val: 0 };
+        anime({
+          targets: obj,
+          val: target,
+          duration: 900,
+          delay: 180,
+          easing: 'easeOutExpo',
+          update: () => {
+            el.textContent = obj.val.toFixed(decimals) + suffix;
+          }
+        });
+      });
+    }
+
+    function goToSlide(idx) {
+      slides[current].classList.remove('active');
+      current = (idx + slides.length) % slides.length;
+      slides[current].classList.add('active');
+      indicator.textContent = `${current + 1} / ${slides.length}`;
+      runAnimations();
+    }
+
+    function nextSlide() { goToSlide(current + 1); }
+    function prevSlide() { goToSlide(current - 1); }
+    function toggleOverview() { overview.classList.toggle('open'); }
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+      else document.exitFullscreen();
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') nextSlide();
+      else if (e.key === 'ArrowLeft') prevSlide();
+      else if (e.key.toLowerCase() === 'r') runAnimations();
+      else if (e.key.toLowerCase() === 'g') toggleOverview();
+      else if (e.key === 'Escape') overview.classList.remove('open');
+    });
+
+    runAnimations();
+  </script>
+</body>
+</html>
