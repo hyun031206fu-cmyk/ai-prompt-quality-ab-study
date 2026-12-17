@@ -39,19 +39,20 @@
 
 - **Anime.js 3.2.2** (self-hosted) — 슬라이드 전환, 스태거 텍스트 등장, 숫자 카운트업, SVG 막대/패스 드로잉, 도트 매트릭스, 와플 차트, 오버레이 모션
 - **Vanilla JS / CSS / Inline SVG** — 별도 빌드 도구나 서버 불필요
-- **Self-hosted Fonts** — Pretendard Variable, Space Grotesk, JetBrains Mono
+- **Kitsch Neo-Brutalist Sticker Scrapbook 디자인** — 파스텔 그리드 페이퍼 배경, 두꺼운 검정 테두리와 하드 섀도, 마스킹 테이프·스티커 장식, SD 스타일 캐릭터 일러스트
+- **Self-hosted Fonts** — Jua, Bagel Fat One, Pretendard Variable, Space Grotesk, JetBrains Mono
 - **반응형 스테이지** — 1280×720 가상 무대를 어떤 화면 비율에도 자동 스케일링
 - **접근성** — 키보드 조작, 포커스 링, `prefers-reduced-motion` 모드에서 최종 상태 즉시 표시
 
 ## 파일 구조
 
 ```text
-index.html                 슬라이드 마크업 + 인라인 SVG 일러스트
-styles.css                 에디토리얼 컬러 시스템 · 레이아웃 · 컴포넌트 스타일
+index.html                 슬라이드 마크업 + 인라인 SVG 일러스트/차트
+styles.css                 키치 네오브루탈리즘 컬러 시스템 · 레이아웃 · 컴포넌트 스타일
 app.js                     내비게이션 · Anime.js 모션 · 인터랙션 · 오버뷰
 assets/
   favicon.svg
-  fonts/                   PretendardVariable · SpaceGrotesk · JetBrainsMono
+  fonts/                   Jua · BagelFatOne · PretendardVariable · SpaceGrotesk · JetBrainsMono (+ OFL 라이선스)
   vendor/anime.min.js
 ```
 
